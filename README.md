@@ -4,7 +4,7 @@
 [![CI](https://github.com/mauimazing/Mauimazing.ShareTarget/actions/workflows/ci.yml/badge.svg)](https://github.com/mauimazing/Mauimazing.ShareTarget/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mauimazing/Mauimazing.ShareTarget/blob/main/LICENSE)
 
-Share target for .NET MAUI. `IShareReceiver` is one API for the share sheet of each platform, where other apps share content with your app. It works on Android, iOS and Windows.
+Share target for .NET MAUI. One `IShareReceiver` API to receive the text, links and files that other apps share with your app through the share sheet. It works on Android.
 Learn more at [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/docs/plugins/share-target).
 
 [![Plugins for .NET MAUI. One API for Android, iOS, Mac Catalyst and Windows. Get started.](https://raw.githubusercontent.com/mauimazing/Mauimazing.ShareTarget/main/assets/readme-banner-lagoon.svg)](https://mauimazing.com/)
@@ -12,7 +12,11 @@ Learn more at [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/
 ## Features
 
 - **One API for every platform.** Shared code uses `IShareReceiver` and needs no `#if` blocks.
-- **Support detection.** `IsSupported` tells you whether your app can receive shared content on the platform.
+- **Content types declared once.** One `MauimazingShareTargetContentTypes` property in the project file lists what your app accepts. The package writes the entry in the Android app manifest for you.
+- **No code in your activity.** The package brings the activity that receives a share and then opens your app.
+- **Text, links and files.** A share arrives as `SharedText`, `SharedLink` and `SharedFile` items. A file is a copy in the cache folder of your app, with its name and its content type.
+- **No share is lost at startup.** A share that arrives before your handler exists, such as the one that starts the app, waits for `GetPendingAsync`. `ShareReceived` reports every share after that.
+- **Support detection.** `IsSupported` tells you whether your app can receive shared content on the device.
 - **Dependency injection or static access.** Register with `UseMauimazingShareTarget()` and inject `IShareReceiver`, or use `ShareReceiver.Default`.
 - **No third-party dependencies.** The package depends only on .NET MAUI and is MIT licensed.
 - **Native AOT and trimming compatible.** The AOT and trimming analyzers run on every build.
@@ -25,15 +29,17 @@ Learn more at [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/
 | ------ | --------- | ---------------------- | ------------ | ------------ | -------------------- |
 | 0.x    | 10        | 5.0 (API 21) and later | 15 and later | 15 and later | 10.0.17763 and later |
 
-`IShareReceiver.IsSupported` is `true` on Android and iOS, and on Windows in a packaged app. On Mac Catalyst the package builds and `IsSupported` is `false`.
+An app can receive shared content on Android, once it declares at least one content type. On iOS, Mac Catalyst and Windows the package builds and `IsSupported` is `false`.
 
 ## Demo
 
-The [`samples`](https://github.com/mauimazing/Mauimazing.ShareTarget/tree/main/samples) folder has a .NET MAUI app for Android, iOS, Mac Catalyst and Windows that shows what the plugin detects on your device. The [sample README](https://github.com/mauimazing/Mauimazing.ShareTarget/blob/main/samples/README.md) explains how to run it on each platform.
+The [`samples`](https://github.com/mauimazing/Mauimazing.ShareTarget/tree/main/samples) folder has a .NET MAUI app that accepts text, links, images and PDF files on Android and lists every share it receives. The [sample README](https://github.com/mauimazing/Mauimazing.ShareTarget/blob/main/samples/README.md) explains how to run it and how to share something with it.
 
 ## Guides
 
-- [Installation](https://mauimazing.com/docs/plugins/share-target/installation), the package and the registration
+- [Declare content types](https://mauimazing.com/docs/plugins/share-target/declare-content-types), the property and what the share sheet of Android does with it
+- [Receive shared content](https://mauimazing.com/docs/plugins/share-target/receive-shared-content), the event, the share that starts the app, and the files
+- [Installation](https://mauimazing.com/docs/plugins/share-target/installation), the registration and the first share
 
 ## Installation
 
@@ -51,17 +57,77 @@ builder
     .UseMauimazingShareTarget();
 ```
 
+Then list the content types that your app accepts in its project file, as MIME types:
+
+```xml
+<PropertyGroup>
+    <MauimazingShareTargetContentTypes>text/plain;image/*;application/pdf</MauimazingShareTargetContentTypes>
+</PropertyGroup>
+```
+
+Android needs no changes to the manifest and no code in `MainActivity`. The package adds its own activity with an intent filter for these types.
+
 ## Usage
 
-### Check for support
+### Receive a share
 
-Inject `IShareReceiver` and read `IsSupported` before you show anything that has to do with shared content:
+Inject `IShareReceiver`, add a handler to `ShareReceived`, and then ask for the shares that arrived before the handler was there. The share that starts your app is one of those:
 
 ```csharp
 public class InboxViewModel(IShareReceiver shareReceiver)
 {
-    public bool ShowSharedContent => shareReceiver.IsSupported;
+    public async Task LoadAsync()
+    {
+        if (!shareReceiver.IsSupported)
+        {
+            return;
+        }
+
+        shareReceiver.ShareReceived += (_, e) => Show(e.Share);
+
+        foreach (var share in await shareReceiver.GetPendingAsync())
+        {
+            Show(share);
+        }
+    }
 }
+```
+
+Register the view model as a singleton and call `LoadAsync` once, when its page appears. The handler then lives as long as the app, also when Android closes the page and opens it again. `ShareReceived` is raised on the main thread. Every share reaches your app once, through the event or through `GetPendingAsync`.
+
+### Read the items
+
+A share has a `Title`, when the sharing app gave one, and a list of `Items`. A text that is one web address arrives as a `SharedLink`:
+
+```csharp
+private void Show(ReceivedShare share)
+{
+    foreach (var item in share.Items)
+    {
+        switch (item)
+        {
+            case SharedText text:
+                Notes.Add(text.Text);
+                break;
+            case SharedLink link:
+                Bookmarks.Add(link.Uri);
+                break;
+            case SharedFile file:
+                Files.Add(file.FilePath, file.ContentType);
+                break;
+        }
+    }
+}
+```
+
+A `SharedFile` is a copy in the cache folder of your app. The plugin deletes the copies from earlier runs of the app, so move a file that your app keeps.
+
+### Check for support
+
+Read `IsSupported` before you show anything that has to do with shared content. It is `false` until your app declares a content type:
+
+```csharp
+public bool ShowInbox => shareReceiver.IsSupported;
 ```
 
 ### Use it without dependency injection
@@ -69,12 +135,12 @@ public class InboxViewModel(IShareReceiver shareReceiver)
 `ShareReceiver.Default` is the same instance that dependency injection resolves:
 
 ```csharp
-var isSupported = ShareReceiver.Default.IsSupported;
+ShareReceiver.Default.ShareReceived += OnShareReceived;
 ```
 
 ## Documentation
 
-See [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/docs/plugins/share-target) for the members and types, and for the value of `IsSupported` on each platform.
+See [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/docs/plugins/share-target) for the members and types, the build property and the build errors.
 
 ## Development
 

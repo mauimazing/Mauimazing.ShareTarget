@@ -19,7 +19,7 @@ public static class MauiProgram
 				fonts.AddFont("Manrope-ExtraBold.ttf", "ManropeExtraBold");
 			});
 
-		builder.Services.AddTransient<MainViewModel>();
+		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddTransient<MainPage>();
 
 #if DEBUG

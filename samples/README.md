@@ -1,19 +1,29 @@
 # Mauimazing.ShareTarget sample app
 
-A small .NET MAUI app for Android, iOS, Mac Catalyst and Windows that shows how to use Mauimazing.ShareTarget and what it detects on your device. Use it to try the plugin before you add it to your own app, or to test changes to the library. It references the library source, so every change under `src/` shows up the next time you run it.
+A small .NET MAUI app that shows how to use Mauimazing.ShareTarget. On Android it accepts text, links, images and PDF files from other apps and lists every share it receives. Use it to try the plugin before you add it to your own app, or to test changes to the library. It references the library source, so every change under `src/` shows up the next time you run it.
 
 ## What it shows
 
-- **Share target support:** whether the app can receive shared content on the platform (`IShareReceiver.IsSupported`), with a short note on the platform. On Windows the value is `false`, because the sample runs unpackaged.
+- **Share target support:** whether the app can receive shared content on the device (`IShareReceiver.IsSupported`). It is `true` on Android and `false` on iOS, Mac Catalyst and Windows.
+- **Received:** every share with its title and its items: the text of a `SharedText`, the address of a `SharedLink`, and the name, content type and size of a `SharedFile`, with a preview for an image. Two counters show how each share arrived, through `ShareReceived` or through `GetPendingAsync`.
 - **API:** the calls the app makes and what they return on this device: the injected `IShareReceiver`, the static `ShareReceiver.Default`, and a check that both return the same instance.
 - **Device:** platform, OS version, model, idiom and whether it runs on a physical device or an emulator/simulator.
 
-The interesting code is in two files:
+The interesting code is in these places:
 
 | File | What it does |
 | ---- | ------------ |
-| [`MauiProgram.cs`](Mauimazing.ShareTarget.Sample/MauiProgram.cs) | Registers the plugin with `UseMauimazingShareTarget()` |
-| [`MainViewModel.cs`](Mauimazing.ShareTarget.Sample/MainViewModel.cs) | Gets `IShareReceiver` injected and reads `IsSupported` |
+| [`Mauimazing.ShareTarget.Sample.csproj`](Mauimazing.ShareTarget.Sample/Mauimazing.ShareTarget.Sample.csproj) | Lists the accepted content types in `MauimazingShareTargetContentTypes` |
+| [`MauiProgram.cs`](Mauimazing.ShareTarget.Sample/MauiProgram.cs) | Registers the plugin with `UseMauimazingShareTarget()`, and the view model as a singleton, so that its handler lives as long as the app |
+| [`MainViewModel.cs`](Mauimazing.ShareTarget.Sample/MainViewModel.cs) | Handles `ShareReceived` and calls `GetPendingAsync` when the page appears |
+| [`SharedItemEntry.cs`](Mauimazing.ShareTarget.Sample/SharedItemEntry.cs) | Reads a `SharedText`, a `SharedLink` and a `SharedFile` |
+
+## Share something with it
+
+Run the app on Android once, so that it is installed. Then open another app, for example a browser or the gallery, share a page or a photo, and pick **ShareTarget Sample** in the share sheet. The sample opens and shows the share on top of its list.
+
+- **While the sample runs**, a share arrives through `ShareReceived`.
+- **When the sample is closed**, the share starts it and arrives through `GetPendingAsync`. Swipe the sample away in the list of recent apps to try it.
 
 ## Requirements
 

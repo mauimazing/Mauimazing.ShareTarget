@@ -1,0 +1,131 @@
+<Project>
+
+	<!--
+		The content types that the app accepts from other apps are declared once in the app project, as MIME types:
+
+		  <PropertyGroup>
+		    <MauimazingShareTargetContentTypes>text/plain;image/*;application/pdf</MauimazingShareTargetContentTypes>
+		  </PropertyGroup>
+
+		The list is a property and not an item, because MSBuild reads the * of a type such as image/* in an item as a
+		file pattern.
+
+		Android: the targets below write a manifest overlay for the manifest merger. The overlay declares the activity
+		of the library that receives a share, with one intent filter for the actions SEND and SEND_MULTIPLE and for
+		the declared types. The share sheet of Android then lists the app for content of these types. The activity has
+		no label and no icon of its own, so the share sheet shows those of the app.
+
+		An app without the property gets no activity, and IShareReceiver.IsSupported is false.
+	-->
+	<PropertyGroup>
+		<_MauimazingShareTargetPlatform>$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)'))</_MauimazingShareTargetPlatform>
+		<_MauimazingShareTargetActivity>mauimazing.sharetarget.ShareTargetActivity</_MauimazingShareTargetActivity>
+		<_MauimazingShareTargetAndroidNamespace>&lt;Namespace Prefix="android" Uri="http://schemas.android.com/apk/res/android" /&gt;</_MauimazingShareTargetAndroidNamespace>
+		<_MauimazingShareTargetContentTypeRule>(\*/\*|[a-z0-9][a-z0-9.+_-]*/(\*|[a-z0-9][a-z0-9.+_-]*))</_MauimazingShareTargetContentTypeRule>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(_MauimazingShareTargetPlatform)' == 'android'">
+		<BeforeGenerateAndroidManifest>
+			$(BeforeGenerateAndroidManifest);
+			_MauimazingWriteShareTargetOverlay
+		</BeforeGenerateAndroidManifest>
+		<AfterGenerateAndroidManifest>
+			$(AfterGenerateAndroidManifest);
+			_MauimazingCheckShareTargetActivity
+		</AfterGenerateAndroidManifest>
+	</PropertyGroup>
+
+	<!--
+		The list may span several lines and end with a semicolon. Android compares MIME types by case, and apps send
+		them in lowercase, so a type with an uppercase letter would never match and is an error here.
+	-->
+	<Target Name="_MauimazingReadShareTargetContentTypes">
+		<PropertyGroup>
+			<_MauimazingShareTargetContentTypes>$([System.Text.RegularExpressions.Regex]::Replace('$(MauimazingShareTargetContentTypes)', '\s', '').Trim(';'))</_MauimazingShareTargetContentTypes>
+			<_MauimazingShareTargetContentTypes>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauimazingShareTargetContentTypes)', ';+', ';'))</_MauimazingShareTargetContentTypes>
+			<_MauimazingShareTargetInvalidContentTypes>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauimazingShareTargetContentTypes)', '(?&lt;=^|;)$(_MauimazingShareTargetContentTypeRule)(?=;|$)', '').Trim(';'))</_MauimazingShareTargetInvalidContentTypes>
+			<_MauimazingShareTargetInvalidContentTypes>$([System.Text.RegularExpressions.Regex]::Replace('$(_MauimazingShareTargetInvalidContentTypes)', ';+', ', '))</_MauimazingShareTargetInvalidContentTypes>
+		</PropertyGroup>
+
+		<Error Code="MMST0001"
+			   Condition="'$(_MauimazingShareTargetInvalidContentTypes)' != ''"
+			   Text="The MauimazingShareTargetContentTypes property has content types that aren't valid: $(_MauimazingShareTargetInvalidContentTypes). A content type is a MIME type in lowercase, such as 'text/plain', 'image/*' or '*/*', and the types are separated by semicolons." />
+	</Target>
+
+	<Target Name="_MauimazingWriteShareTargetOverlay"
+			DependsOnTargets="_MauimazingReadShareTargetContentTypes"
+			Condition="'$(_MauimazingShareTargetPlatform)' == 'android' and '$(AndroidApplication)' == 'true'">
+		<PropertyGroup>
+			<_MauimazingShareTargetMergedManifest>$(IntermediateOutputPath)android\AndroidManifest.xml</_MauimazingShareTargetMergedManifest>
+			<_MauimazingShareTargetOverlay>$(IntermediateOutputPath)Mauimazing.ShareTarget.AndroidManifest.xml</_MauimazingShareTargetOverlay>
+			<_MauimazingShareTargetDataElements>&lt;data android:mimeType=&quot;$(_MauimazingShareTargetContentTypes.Replace(';', '&quot; /&gt;&lt;data android:mimeType=&quot;'))&quot; /&gt;</_MauimazingShareTargetDataElements>
+		</PropertyGroup>
+
+		<Error Code="MMST0002"
+			   Condition="'$(_MauimazingShareTargetContentTypes)' != '' and '$(AndroidManifestMerger)' != 'manifestmerger.jar'"
+			   Text="A share target needs the manifest merger of the Android SDK. Remove the AndroidManifestMerger property from the project, or set it to 'manifestmerger.jar'." />
+
+		<!--
+			The activity runs in a task of its own, which the list of recent apps doesn't show. It has no window
+			content, so it uses a translucent theme of the system. It stays alive while the library copies the shared
+			files, because Android takes the permission to read them away when the activity ends.
+		-->
+		<WriteLinesToFile Condition="'$(_MauimazingShareTargetContentTypes)' != ''"
+						  File="$(_MauimazingShareTargetOverlay)"
+						  Lines="&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;;&lt;manifest xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;&gt;;&lt;application&gt;;&lt;activity android:name=&quot;$(_MauimazingShareTargetActivity)&quot; android:exported=&quot;true&quot; android:theme=&quot;@android:style/Theme.Translucent.NoTitleBar&quot; android:launchMode=&quot;singleTask&quot; android:taskAffinity=&quot;&quot; android:excludeFromRecents=&quot;true&quot; android:configChanges=&quot;orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|keyboard|keyboardHidden|navigation&quot;&gt;;&lt;intent-filter&gt;;&lt;action android:name=&quot;android.intent.action.SEND&quot; /&gt;;&lt;action android:name=&quot;android.intent.action.SEND_MULTIPLE&quot; /&gt;;&lt;category android:name=&quot;android.intent.category.DEFAULT&quot; /&gt;;$(_MauimazingShareTargetDataElements);&lt;/intent-filter&gt;;&lt;/activity&gt;;&lt;/application&gt;;&lt;/manifest&gt;"
+						  Overwrite="true"
+						  WriteOnlyWhenDifferent="true" />
+
+		<ItemGroup Condition="'$(_MauimazingShareTargetContentTypes)' != ''">
+			<AndroidManifestOverlay Include="$(_MauimazingShareTargetOverlay)" />
+			<FileWrites Include="$(_MauimazingShareTargetOverlay)" />
+		</ItemGroup>
+
+		<!--
+			An app that declared content types in an earlier build and declares none now can still have the activity
+			in its merged manifest, because the manifest merger only runs again when one of its own inputs changes.
+			Such a manifest is deleted here, so that the merger writes it again without the activity.
+		-->
+		<XmlPeek Condition="'$(_MauimazingShareTargetContentTypes)' == '' and Exists('$(_MauimazingShareTargetMergedManifest)')"
+				 XmlInputPath="$(_MauimazingShareTargetMergedManifest)"
+				 Namespaces="$(_MauimazingShareTargetAndroidNamespace)"
+				 Query="/manifest/application/activity[@android:name='$(_MauimazingShareTargetActivity)']/@android:name">
+			<Output TaskParameter="Result" ItemName="_MauimazingLeftoverShareTargetActivity" />
+		</XmlPeek>
+		<Delete Files="$(_MauimazingShareTargetMergedManifest)"
+				Condition="'@(_MauimazingLeftoverShareTargetActivity)' != ''" />
+	</Target>
+
+	<!--
+		The manifest merger only runs again when one of its own inputs changes, and the overlay isn't one of them. A
+		merged manifest that is older than the overlay is deleted here, so that the merger writes it again.
+	-->
+	<Target Name="_MauimazingDeleteOutdatedShareTargetManifest"
+			AfterTargets="_MauimazingWriteShareTargetOverlay"
+			Condition="'$(_MauimazingShareTargetPlatform)' == 'android' and '$(AndroidApplication)' == 'true' and '$(_MauimazingShareTargetContentTypes)' != ''"
+			Inputs="$(_MauimazingShareTargetOverlay)"
+			Outputs="$(_MauimazingShareTargetMergedManifest)">
+		<Delete Files="$(_MauimazingShareTargetMergedManifest)" />
+	</Target>
+
+	<!--
+		The overlay reaches the manifest merger through the AndroidManifestOverlay items of the SDK. This target fails
+		the build when the activity is missing from the final manifest, so that a change in the SDK can't go
+		unnoticed.
+	-->
+	<Target Name="_MauimazingCheckShareTargetActivity"
+			DependsOnTargets="_MauimazingReadShareTargetContentTypes"
+			Condition="'$(_MauimazingShareTargetPlatform)' == 'android' and '$(AndroidApplication)' == 'true' and '$(MauimazingShareTargetContentTypes)' != ''">
+		<XmlPeek Condition="'$(_MauimazingShareTargetContentTypes)' != ''"
+				 XmlInputPath="$(IntermediateOutputPath)android\AndroidManifest.xml"
+				 Namespaces="$(_MauimazingShareTargetAndroidNamespace)"
+				 Query="/manifest/application/activity[@android:name='$(_MauimazingShareTargetActivity)']/intent-filter/data/@android:mimeType">
+			<Output TaskParameter="Result" ItemName="_MauimazingMergedShareTargetContentType" />
+		</XmlPeek>
+
+		<Error Code="MMST0003"
+			   Condition="'$(_MauimazingShareTargetContentTypes)' != '' and '@(_MauimazingMergedShareTargetContentType->Count())' == '0'"
+			   Text="Mauimazing.ShareTarget couldn't add its share activity to the app manifest. This version of the package doesn't work with the installed Android SDK. Please report it at https://github.com/mauimazing/Mauimazing.ShareTarget/issues." />
+	</Target>
+
+</Project>

@@ -31,6 +31,11 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 	</PropertyGroup>
 
+	<PropertyGroup>
+		<!-- The content types that the sample accepts from other apps. The package adds the app to the share sheet for them. -->
+		<MauimazingShareTargetContentTypes>text/plain;image/*;application/pdf</MauimazingShareTargetContentTypes>
+	</PropertyGroup>
+
 	<ItemGroup>
 		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#09A785" />
 		<!-- Android shows the middle two thirds of an adaptive icon, so the turtle is drawn at two thirds of its size there. -->
@@ -51,5 +56,8 @@
 		-->
 		<ProjectReference Include="..\..\src\Mauimazing.ShareTarget\Mauimazing.ShareTarget.csproj" />
 	</ItemGroup>
+
+	<!-- The NuGet package brings its build targets along. A project reference doesn't, so the sample imports them here. -->
+	<Import Project="..\..\src\Mauimazing.ShareTarget\buildTransitive\Mauimazing.ShareTarget.targets" />
 
 </Project>

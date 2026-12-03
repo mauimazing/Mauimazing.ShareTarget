@@ -51,7 +51,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="16" MaximumWidthRequest="720">
 
-            <Label Text="This app shows what Mauimazing.ShareTarget detects on your device." />
+            <Label Text="This app shows what other apps share with it through Mauimazing.ShareTarget." />
 
             <Border Style="{StaticResource Card}">
                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
@@ -82,6 +82,73 @@
                            Grid.Row="1"
                            Text="{Binding StatusDetail}" />
                 </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <VerticalStackLayout Spacing="16">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="Received" Style="{StaticResource CardTitle}" />
+                        <Label Text="Share a text, a link, an image or a PDF file from another app, and pick this app in the share sheet. The share that starts the app arrives through GetPendingAsync, and every later one through ShareReceived." Style="{StaticResource Caption}" />
+                    </VerticalStackLayout>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="shareReceiver.ShareReceived" Style="{StaticResource Code}" />
+                            <Label Text="Shares that arrived while the app was listening" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{Binding EventCount}" Style="{StaticResource CodeResult}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="await shareReceiver.GetPendingAsync()" Style="{StaticResource Code}" />
+                            <Label Text="Shares that arrived before the app was listening" Style="{StaticResource Caption}" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="1" Text="{Binding PendingCount}" Style="{StaticResource CodeResult}" />
+                    </Grid>
+
+                    <Label Text="{Binding ReceiveStatus}" />
+
+                    <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Shares}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:ReceivedShareEntry">
+                                <Border StrokeShape="RoundRectangle 12"
+                                        StrokeThickness="1"
+                                        Stroke="{AppThemeBinding Light={StaticResource HairlineLight}, Dark={StaticResource HairlineDark}}"
+                                        Padding="14"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Ink}}">
+                                    <VerticalStackLayout Spacing="12">
+                                        <Label Text="{Binding Heading}" Style="{StaticResource Caption}" />
+                                        <Label Text="{Binding Title}"
+                                               IsVisible="{Binding HasTitle}"
+                                               FontFamily="ManropeBold" />
+
+                                        <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Items}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="local:SharedItemEntry">
+                                                    <VerticalStackLayout Spacing="2">
+                                                        <Label Text="{Binding Kind}" Style="{StaticResource CodeResult}" />
+                                                        <Label Text="{Binding Detail}" LineBreakMode="WordWrap" MaxLines="8" />
+                                                        <Label Text="{Binding Caption}"
+                                                               IsVisible="{Binding HasCaption}"
+                                                               Style="{StaticResource Caption}" />
+                                                        <Image Source="{Binding Preview}"
+                                                               IsVisible="{Binding HasPreview}"
+                                                               HeightRequest="160"
+                                                               Aspect="AspectFit"
+                                                               HorizontalOptions="Start"
+                                                               Margin="0,6,0,0"
+                                                               SemanticProperties.Description="A preview of the shared image" />
+                                                    </VerticalStackLayout>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
             </Border>
 
             <Border Style="{StaticResource Card}">

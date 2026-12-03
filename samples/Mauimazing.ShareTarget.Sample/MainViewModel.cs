@@ -1,16 +1,31 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
 namespace Mauimazing.ShareTarget.Sample;
 
-public sealed class MainViewModel
+public sealed class MainViewModel : INotifyPropertyChanged
 {
+	private readonly IShareReceiver _shareReceiver;
+
+	private int _eventCount;
+
+	private int _pendingCount;
+
+	private string _receiveStatus;
+
 	public MainViewModel(IShareReceiver shareReceiver)
 	{
 		ArgumentNullException.ThrowIfNull(shareReceiver);
+
+		_shareReceiver = shareReceiver;
 
 		var device = DeviceInfo.Current;
 
 		IsSupported = shareReceiver.IsSupported;
 		StatusGlyph = IsSupported ? "✓" : "✕";
-		StatusTitle = IsSupported ? "Receiving shared content is supported" : "Receiving shared content isn't supported";
+		StatusTitle = IsSupported ? "The app can receive shared content" : "The app can't receive shared content";
 		StatusDetail = GetStatusDetail(IsSupported, device.Platform);
 
 		InjectedResult = FormatBool(IsSupported);
@@ -21,6 +36,26 @@ public sealed class MainViewModel
 		Model = $"{device.Manufacturer} {device.Model}";
 		Idiom = device.Idiom.ToString();
 		DeviceKind = device.DeviceType == DeviceType.Virtual ? "Emulator or simulator" : "Physical device";
+
+		_receiveStatus = IsSupported
+			? "Nothing received so far. Share a text, a link, an image or a PDF file from another app, and pick this app."
+			: "This platform delivers no shared content to the plugin.";
+
+		shareReceiver.ShareReceived += OnShareReceived;
+	}
+
+	public event PropertyChangedEventHandler? PropertyChanged;
+
+	public ObservableCollection<ReceivedShareEntry> Shares { get; } = [];
+
+	public string EventCount => _eventCount.ToString(CultureInfo.CurrentCulture);
+
+	public string PendingCount => _pendingCount.ToString(CultureInfo.CurrentCulture);
+
+	public string ReceiveStatus
+	{
+		get => _receiveStatus;
+		private set => SetProperty(ref _receiveStatus, value);
 	}
 
 	public bool IsSupported { get; }
@@ -45,34 +80,73 @@ public sealed class MainViewModel
 
 	public string DeviceKind { get; }
 
+	public async Task LoadPendingSharesAsync()
+	{
+		if (!IsSupported)
+		{
+			return;
+		}
+
+		try
+		{
+			foreach (var share in await _shareReceiver.GetPendingAsync())
+			{
+				_pendingCount++;
+				Show(share, "GetPendingAsync()");
+			}
+
+			OnPropertyChanged(nameof(PendingCount));
+		}
+		catch (Exception exception)
+		{
+			ReceiveStatus = $"The waiting shares couldn't be read. {exception.Message}";
+		}
+	}
+
 	private static string FormatBool(bool value) => value ? "true" : "false";
 
 	private static string GetStatusDetail(bool isSupported, DevicePlatform platform)
 	{
 		if (platform == DevicePlatform.Android)
 		{
-			return "Other apps share content with an Android app through the Android share sheet.";
-		}
-
-		if (platform == DevicePlatform.iOS)
-		{
-			return "Other apps share content with an iOS app through the iOS share sheet.";
-		}
-
-		if (platform == DevicePlatform.MacCatalyst)
-		{
-			return "The plugin doesn't receive shared content in a Mac Catalyst app.";
-		}
-
-		if (platform == DevicePlatform.WinUI)
-		{
 			return isSupported
-				? "Other apps share content with a packaged Windows app through the Windows share dialog."
-				: "Windows only offers packaged apps as a share target, and this app runs unpackaged.";
+				? "The share sheet of Android lists this app for text, images and PDF files."
+				: "The app declares no content types, so the share sheet of Android doesn't list it.";
 		}
 
 		return isSupported
-			? "Other apps can share content with this app on this platform."
+			? "Other apps can share content with this app."
 			: "The plugin doesn't receive shared content on this platform.";
+	}
+
+	private void OnShareReceived(object? sender, ShareReceivedEventArgs e)
+	{
+		_eventCount++;
+		OnPropertyChanged(nameof(EventCount));
+
+		Show(e.Share, "ShareReceived");
+	}
+
+	private void Show(ReceivedShare share, string source)
+	{
+		Shares.Insert(0, new ReceivedShareEntry(share, source));
+
+		ReceiveStatus = Shares.Count == 1
+			? "1 share received."
+			: $"{Shares.Count} shares received. The newest one is on top.";
+	}
+
+	private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
+		PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+	private void SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+	{
+		if (EqualityComparer<T>.Default.Equals(field, value))
+		{
+			return;
+		}
+
+		field = value;
+		OnPropertyChanged(propertyName);
 	}
 }
