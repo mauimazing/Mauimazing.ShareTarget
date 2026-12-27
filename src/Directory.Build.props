@@ -8,6 +8,15 @@
 		<IsAotCompatible>true</IsAotCompatible>
 	</PropertyGroup>
 
+	<!--
+		The library builds against an older .NET MAUI than the sample app. Without this, a Windows app that references
+		the project also gets the resource index (Microsoft.Maui.pri) of the older version, and its build fails with
+		PRI175 and PRI277. The app brings the resource index of its own .NET MAUI version.
+	-->
+	<PropertyGroup Label="Windows resources">
+		<IncludePriFilesOutputGroup>false</IncludePriFilesOutputGroup>
+	</PropertyGroup>
+
 	<PropertyGroup Label="Packaging">
 		<IsPackable>true</IsPackable>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
