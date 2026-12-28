@@ -52,12 +52,12 @@
 	<ItemGroup>
 		<!--
 			The sample references the library source so you can test changes straight away.
-			In your own app, install the NuGet package instead: dotnet add package Mauimazing.ShareTarget
+			In your own app, install the NuGet package instead: dotnet add package Com.Mauimazing.ShareTarget
 		-->
 		<ProjectReference Include="..\..\src\Mauimazing.ShareTarget\Mauimazing.ShareTarget.csproj" />
 	</ItemGroup>
 
 	<!-- The NuGet package brings its build targets along. A project reference doesn't, so the sample imports them here. -->
-	<Import Project="..\..\src\Mauimazing.ShareTarget\buildTransitive\Mauimazing.ShareTarget.targets" />
+	<Import Project="..\..\src\Mauimazing.ShareTarget\buildTransitive\Com.Mauimazing.ShareTarget.targets" />
 
 </Project>

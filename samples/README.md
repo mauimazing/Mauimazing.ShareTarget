@@ -78,7 +78,7 @@ dotnet run --project samples/Mauimazing.ShareTarget.Sample -f net10.0-windows10.
 The sample uses a project reference so it always builds against the latest library source. In your own app, install the NuGet package instead:
 
 ```shell
-dotnet add package Mauimazing.ShareTarget
+dotnet add package Com.Mauimazing.ShareTarget
 ```
 
 Then follow [Installation](../README.md#installation) and [Usage](../README.md#usage) in the main README.

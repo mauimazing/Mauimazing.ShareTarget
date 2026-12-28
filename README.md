@@ -1,6 +1,6 @@
 # Mauimazing.ShareTarget
 
-[![NuGet](https://img.shields.io/nuget/v/Mauimazing.ShareTarget)](https://www.nuget.org/packages/Mauimazing.ShareTarget)
+[![NuGet](https://img.shields.io/nuget/v/Com.Mauimazing.ShareTarget)](https://www.nuget.org/packages/Com.Mauimazing.ShareTarget)
 [![CI](https://github.com/mauimazing/Mauimazing.ShareTarget/actions/workflows/ci.yml/badge.svg)](https://github.com/mauimazing/Mauimazing.ShareTarget/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/mauimazing/Mauimazing.ShareTarget/blob/main/LICENSE)
 
@@ -44,7 +44,7 @@ The [`samples`](https://github.com/mauimazing/Mauimazing.ShareTarget/tree/main/s
 ## Installation
 
 ```shell
-dotnet add package Mauimazing.ShareTarget
+dotnet add package Com.Mauimazing.ShareTarget
 ```
 
 Register the plugin in `MauiProgram.cs`:
