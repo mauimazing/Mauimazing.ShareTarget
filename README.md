@@ -15,7 +15,7 @@ Learn more at [mauimazing.com/docs/plugins/share-target](https://mauimazing.com/
 - **Content types declared once.** One `MauimazingShareTargetContentTypes` property in the project file lists what your app accepts. The package writes the entry in the Android app manifest for you.
 - **No code in your activity.** The package brings the activity that receives a share and then opens your app.
 - **Text, links and files.** A share arrives as `SharedText`, `SharedLink` and `SharedFile` items. A file is a copy in the cache folder of your app, with its name and its content type.
-- **No share is lost at startup.** A share that arrives before your handler exists, such as the one that starts the app, waits for `GetPendingAsync`. `ShareReceived` reports every share after that.
+- **No share is lost at startup.** A share that arrives while your app has no window, such as the one that starts it, waits for `GetPendingAsync`. `ShareReceived` reports the shares after that.
 - **Support detection.** `IsSupported` tells you whether your app can receive shared content on the device.
 - **Dependency injection or static access.** Register with `UseMauimazingShareTarget()` and inject `IShareReceiver`, or use `ShareReceiver.Default`.
 - **No third-party dependencies.** The package depends only on .NET MAUI and is MIT licensed.
@@ -71,21 +71,27 @@ Android needs no changes to the manifest and no code in `MainActivity`. The pack
 
 ### Receive a share
 
-Inject `IShareReceiver`, add a handler to `ShareReceived`, and then ask for the shares that arrived before the handler was there. The share that starts your app is one of those:
+Inject `IShareReceiver`, add a handler to `ShareReceived`, and ask for the shares that arrived while the app had no window. The share that starts your app is one of those:
 
 ```csharp
-public class InboxViewModel(IShareReceiver shareReceiver)
+public class InboxViewModel
 {
+    private readonly IShareReceiver _shareReceiver;
+
+    public InboxViewModel(IShareReceiver shareReceiver)
+    {
+        _shareReceiver = shareReceiver;
+        _shareReceiver.ShareReceived += (_, e) => Show(e.Share);
+    }
+
     public async Task LoadAsync()
     {
-        if (!shareReceiver.IsSupported)
+        if (!_shareReceiver.IsSupported)
         {
             return;
         }
 
-        shareReceiver.ShareReceived += (_, e) => Show(e.Share);
-
-        foreach (var share in await shareReceiver.GetPendingAsync())
+        foreach (var share in await _shareReceiver.GetPendingAsync())
         {
             Show(share);
         }
@@ -93,7 +99,7 @@ public class InboxViewModel(IShareReceiver shareReceiver)
 }
 ```
 
-Register the view model as a singleton and call `LoadAsync` once, when its page appears. The handler then lives as long as the app, also when Android closes the page and opens it again. `ShareReceived` is raised on the main thread. Every share reaches your app once, through the event or through `GetPendingAsync`.
+Register the view model as a singleton, so that one handler lives as long as the app, and call `LoadAsync` each time its page appears. On Android, a share that opens the app after the back button closed its page waits for that call too. `ShareReceived` is raised on the main thread while the app has a window, so you can navigate from your handler. Every share reaches your app once, through the event or through `GetPendingAsync`.
 
 ### Read the items
 
@@ -127,7 +133,7 @@ A `SharedFile` is a copy in the cache folder of your app. The plugin deletes the
 Read `IsSupported` before you show anything that has to do with shared content. It is `false` until your app declares a content type:
 
 ```csharp
-public bool ShowInbox => shareReceiver.IsSupported;
+public bool ShowInbox => _shareReceiver.IsSupported;
 ```
 
 ### Use it without dependency injection

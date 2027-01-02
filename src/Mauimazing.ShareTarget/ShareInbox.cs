@@ -29,7 +29,7 @@ internal sealed class ShareInbox
 		}
 	}
 
-	public Arrival BeginArrival()
+	public Arrival BeginArrival(bool hasWindow)
 	{
 		var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -37,7 +37,7 @@ internal sealed class ShareInbox
 		{
 			_arrivals.Add(completion.Task);
 
-			return new Arrival(this, completion, _shareReceived is not null);
+			return new Arrival(this, completion, hasWindow && _shareReceived is not null);
 		}
 	}
 
@@ -62,7 +62,7 @@ internal sealed class ShareInbox
 		}
 	}
 
-	private void EndArrival(TaskCompletionSource completion, bool hadHandler, object sender, ReceivedShare? share)
+	private void EndArrival(TaskCompletionSource completion, bool canRaise, object sender, ReceivedShare? share)
 	{
 		EventHandler<ShareReceivedEventArgs>? handlers = null;
 
@@ -75,7 +75,7 @@ internal sealed class ShareInbox
 
 			if (share is not null)
 			{
-				handlers = hadHandler ? _shareReceived : null;
+				handlers = canRaise ? _shareReceived : null;
 
 				if (handlers is null)
 				{
@@ -103,16 +103,16 @@ internal sealed class ShareInbox
 
 		private readonly TaskCompletionSource _completion;
 
-		private readonly bool _hadHandler;
+		private readonly bool _couldRaise;
 
-		internal Arrival(ShareInbox inbox, TaskCompletionSource completion, bool hadHandler)
+		internal Arrival(ShareInbox inbox, TaskCompletionSource completion, bool couldRaise)
 		{
 			_inbox = inbox;
 			_completion = completion;
-			_hadHandler = hadHandler;
+			_couldRaise = couldRaise;
 		}
 
-		public void Complete(object sender, ReceivedShare? share) =>
-			_inbox.EndArrival(_completion, _hadHandler, sender, share);
+		public void Complete(object sender, ReceivedShare? share, bool hasWindow) =>
+			_inbox.EndArrival(_completion, _couldRaise && hasWindow, sender, share);
 	}
 }

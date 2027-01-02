@@ -1,3 +1,5 @@
+using Microsoft.Maui;
+
 namespace Mauimazing.ShareTarget;
 
 internal sealed partial class ShareReceiverImplementation : IShareReceiver
@@ -13,4 +15,6 @@ internal sealed partial class ShareReceiverImplementation : IShareReceiver
 	public Task<IReadOnlyList<ReceivedShare>> GetPendingAsync(CancellationToken cancellationToken = default) =>
 		ShareRequest.GetRejection<IReadOnlyList<ReceivedShare>>(IsSupported, cancellationToken)
 			?? _inbox.GetPendingAsync(cancellationToken);
+
+	private static bool HasWindow() => IPlatformApplication.Current?.Application?.Windows.Count > 0;
 }

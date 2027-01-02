@@ -88,13 +88,13 @@
                 <VerticalStackLayout Spacing="16">
                     <VerticalStackLayout Spacing="2">
                         <Label Text="Received" Style="{StaticResource CardTitle}" />
-                        <Label Text="Share a text, a link, an image or a PDF file from another app, and pick this app in the share sheet. The share that starts the app arrives through GetPendingAsync, and every later one through ShareReceived." Style="{StaticResource Caption}" />
+                        <Label Text="Share a text, a link, an image or a PDF file from another app, and pick this app in the share sheet. A share that arrives while the app has no window, such as the one that starts it, waits for GetPendingAsync. Every other share arrives through ShareReceived." Style="{StaticResource Caption}" />
                     </VerticalStackLayout>
 
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
                             <Label Text="shareReceiver.ShareReceived" Style="{StaticResource Code}" />
-                            <Label Text="Shares that arrived while the app was listening" Style="{StaticResource Caption}" />
+                            <Label Text="Shares that arrived while the app had a window" Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                         <Label Grid.Column="1" Text="{Binding EventCount}" Style="{StaticResource CodeResult}" />
                     </Grid>
@@ -102,7 +102,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <VerticalStackLayout Spacing="2">
                             <Label Text="await shareReceiver.GetPendingAsync()" Style="{StaticResource Code}" />
-                            <Label Text="Shares that arrived before the app was listening" Style="{StaticResource Caption}" />
+                            <Label Text="Shares that arrived while the app had no window" Style="{StaticResource Caption}" />
                         </VerticalStackLayout>
                         <Label Grid.Column="1" Text="{Binding PendingCount}" Style="{StaticResource CodeResult}" />
                     </Grid>

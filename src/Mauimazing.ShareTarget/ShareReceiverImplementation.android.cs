@@ -35,7 +35,7 @@ internal sealed partial class ShareReceiverImplementation
 			return false;
 		}
 
-		_ = ReceiveAsync(context, content, _inbox.BeginArrival(), completed);
+		_ = ReceiveAsync(context, content, _inbox.BeginArrival(HasWindow()), completed);
 
 		return true;
 	}
@@ -317,7 +317,7 @@ internal sealed partial class ShareReceiverImplementation
 			{
 				try
 				{
-					arrival.Complete(this, share);
+					arrival.Complete(this, share, HasWindow());
 				}
 				finally
 				{

@@ -25,25 +25,27 @@ public interface IShareReceiver
 	/// Occurs when another app shares content with the app.
 	/// </summary>
 	/// <remarks>
-	/// The event is raised on the main thread, once the files of the share are copied. A share that arrives while
-	/// the event has no handler, such as the share that starts the app, isn't lost. It waits until the app calls
-	/// <see cref="GetPendingAsync(CancellationToken)"/>, even when a handler is added while its files are copied.
-	/// Every share is delivered once, either through the event or through that method.
+	/// The event is raised on the main thread, once the files of the share are copied, and only while the app has a
+	/// window, so a handler can navigate. A share that arrives while the app has no window or the event has no handler
+	/// isn't lost. It waits until the app calls <see cref="GetPendingAsync(CancellationToken)"/>, even when a window or
+	/// a handler is added while its files are copied. The share that starts the app always waits. Every share is
+	/// delivered once, either through the event or through that method.
 	/// </remarks>
 	event EventHandler<ShareReceivedEventArgs>? ShareReceived;
 
 	/// <summary>
-	/// Gets the shares that arrived while <see cref="ShareReceived"/> had no handler, and removes them from the
-	/// plugin.
+	/// Gets the shares that arrived while the app had no window or <see cref="ShareReceived"/> had no handler, and
+	/// removes them from the plugin.
 	/// </summary>
 	/// <param name="cancellationToken">A token that cancels the wait for a share that is still arriving.</param>
 	/// <returns>
 	/// A task with the waiting shares, oldest first. The list is empty when no share waits.
 	/// </returns>
 	/// <remarks>
-	/// Call it when the app starts, after it has added its handler to <see cref="ShareReceived"/>, to get the share
-	/// that started the app. When a share is still arriving, because its files are being copied, the task completes
-	/// after that share has arrived.
+	/// Call it each time the first page of the app appears, after the app has added its handler to
+	/// <see cref="ShareReceived"/>, to get the share that started the app. On Android, the page also appears again
+	/// after the back button closed it, and a share that opened the app in between waits too. When a share is still
+	/// arriving, because its files are being copied, the task completes after that share has arrived.
 	/// </remarks>
 	/// <exception cref="OperationCanceledException">
 	/// Thrown through the returned task when <paramref name="cancellationToken"/> is canceled. The waiting shares

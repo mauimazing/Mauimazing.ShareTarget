@@ -24,6 +24,7 @@ Run the app on Android once, so that it is installed. Then open another app, for
 
 - **While the sample runs**, a share arrives through `ShareReceived`.
 - **When the sample is closed**, the share starts it and arrives through `GetPendingAsync`. Swipe the sample away in the list of recent apps to try it.
+- **After the back button** closed the page, the sample still runs but has no window, so the share arrives through `GetPendingAsync` too.
 
 ## Requirements
 

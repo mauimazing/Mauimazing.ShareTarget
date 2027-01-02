@@ -10,7 +10,7 @@ public sealed class ShareInboxTests
 		var inbox = new ShareInbox();
 		var share = CreateShare("first");
 
-		inbox.BeginArrival().Complete(_sender, share);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, share, hasWindow: true);
 
 		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
 	}
@@ -28,7 +28,7 @@ public sealed class ShareInboxTests
 			sender = source;
 			received = e.Share;
 		};
-		inbox.BeginArrival().Complete(_sender, share);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, share, hasWindow: true);
 
 		Assert.Same(_sender, sender);
 		Assert.Same(share, received);
@@ -42,9 +42,9 @@ public sealed class ShareInboxTests
 		var share = CreateShare("first");
 		var raised = 0;
 
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 		inbox.ShareReceived += (_, _) => raised++;
-		arrival.Complete(_sender, share);
+		arrival.Complete(_sender, share, hasWindow: true);
 
 		Assert.Equal(0, raised);
 		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
@@ -60,9 +60,9 @@ public sealed class ShareInboxTests
 		void OnShareReceived(object? sender, ShareReceivedEventArgs e) => raised++;
 
 		inbox.ShareReceived += OnShareReceived;
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 		inbox.ShareReceived -= OnShareReceived;
-		arrival.Complete(_sender, share);
+		arrival.Complete(_sender, share, hasWindow: true);
 
 		Assert.Equal(0, raised);
 		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
@@ -78,10 +78,44 @@ public sealed class ShareInboxTests
 
 		inbox.ShareReceived += OnShareReceived;
 		inbox.ShareReceived -= OnShareReceived;
-		inbox.BeginArrival().Complete(_sender, CreateShare("first"));
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, CreateShare("first"), hasWindow: true);
 
 		Assert.Equal(0, raised);
 		Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
+	}
+
+	[Theory]
+	[InlineData(false, false)]
+	[InlineData(false, true)]
+	[InlineData(true, false)]
+	public async Task Complete_WithoutWindowAtArrivalOrCompletion_KeepsTheShareForGetPendingAsync(bool hasWindowAtArrival, bool hasWindowAtCompletion)
+	{
+		var inbox = new ShareInbox();
+		var share = CreateShare("first");
+		var raised = 0;
+
+		inbox.ShareReceived += (_, _) => raised++;
+		inbox.BeginArrival(hasWindowAtArrival).Complete(_sender, share, hasWindowAtCompletion);
+
+		Assert.Equal(0, raised);
+		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
+	}
+
+	[Fact]
+	public async Task GetPendingAsync_WhileAShareWithoutWindowArrives_WaitsForItAndReturnsIt()
+	{
+		var inbox = new ShareInbox();
+		var share = CreateShare("first");
+
+		inbox.ShareReceived += (_, _) => Assert.Fail("The share has to wait.");
+		var arrival = inbox.BeginArrival(hasWindow: false);
+		var pending = inbox.GetPendingAsync(TestContext.Current.CancellationToken);
+
+		Assert.False(pending.IsCompleted);
+
+		arrival.Complete(_sender, share, hasWindow: true);
+
+		Assert.Same(share, Assert.Single(await pending));
 	}
 
 	[Fact]
@@ -92,7 +126,7 @@ public sealed class ShareInboxTests
 
 		inbox.ShareReceived += (_, _) => raised++;
 		inbox.ShareReceived += (_, _) => raised++;
-		inbox.BeginArrival().Complete(_sender, CreateShare("first"));
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, CreateShare("first"), hasWindow: true);
 
 		Assert.Equal(2, raised);
 		Assert.Empty(await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
@@ -105,7 +139,7 @@ public sealed class ShareInboxTests
 		var raised = 0;
 
 		inbox.ShareReceived += (_, _) => raised++;
-		inbox.BeginArrival().Complete(_sender, null);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, null, hasWindow: true);
 
 		Assert.Equal(0, raised);
 		Assert.Empty(await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
@@ -116,10 +150,10 @@ public sealed class ShareInboxTests
 	{
 		var inbox = new ShareInbox();
 		var share = CreateShare("first");
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 
-		arrival.Complete(_sender, share);
-		arrival.Complete(_sender, share);
+		arrival.Complete(_sender, share, hasWindow: true);
+		arrival.Complete(_sender, share, hasWindow: true);
 
 		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
 	}
@@ -130,9 +164,9 @@ public sealed class ShareInboxTests
 		var inbox = new ShareInbox();
 
 		inbox.ShareReceived += (_, _) => throw new InvalidOperationException();
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 
-		Assert.Throws<InvalidOperationException>(() => arrival.Complete(_sender, CreateShare("first")));
+		Assert.Throws<InvalidOperationException>(() => arrival.Complete(_sender, CreateShare("first"), hasWindow: true));
 		Assert.Empty(await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
 	}
 
@@ -143,8 +177,8 @@ public sealed class ShareInboxTests
 		var first = CreateShare("first");
 		var second = CreateShare("second");
 
-		inbox.BeginArrival().Complete(_sender, first);
-		inbox.BeginArrival().Complete(_sender, second);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, first, hasWindow: true);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, second, hasWindow: true);
 
 		Assert.Equal([first, second], await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
 		Assert.Empty(await inbox.GetPendingAsync(TestContext.Current.CancellationToken));
@@ -156,12 +190,12 @@ public sealed class ShareInboxTests
 		var inbox = new ShareInbox();
 		var share = CreateShare("first");
 
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 		var pending = inbox.GetPendingAsync(TestContext.Current.CancellationToken);
 
 		Assert.False(pending.IsCompleted);
 
-		arrival.Complete(_sender, share);
+		arrival.Complete(_sender, share, hasWindow: true);
 
 		Assert.Same(share, Assert.Single(await pending));
 	}
@@ -173,12 +207,12 @@ public sealed class ShareInboxTests
 		var raised = 0;
 
 		inbox.ShareReceived += (_, _) => raised++;
-		var arrival = inbox.BeginArrival();
+		var arrival = inbox.BeginArrival(hasWindow: true);
 		var pending = inbox.GetPendingAsync(TestContext.Current.CancellationToken);
 
 		Assert.False(pending.IsCompleted);
 
-		arrival.Complete(_sender, CreateShare("first"));
+		arrival.Complete(_sender, CreateShare("first"), hasWindow: true);
 
 		Assert.Empty(await pending);
 		Assert.Equal(1, raised);
@@ -189,7 +223,7 @@ public sealed class ShareInboxTests
 	{
 		var inbox = new ShareInbox();
 
-		inbox.BeginArrival().Complete(_sender, null);
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, null, hasWindow: true);
 
 		var pending = inbox.GetPendingAsync(TestContext.Current.CancellationToken);
 
@@ -204,14 +238,14 @@ public sealed class ShareInboxTests
 		var share = CreateShare("first");
 		using var cancellationTokenSource = new CancellationTokenSource();
 
-		inbox.BeginArrival().Complete(_sender, share);
-		var arrival = inbox.BeginArrival();
+		inbox.BeginArrival(hasWindow: true).Complete(_sender, share, hasWindow: true);
+		var arrival = inbox.BeginArrival(hasWindow: true);
 		var pending = inbox.GetPendingAsync(cancellationTokenSource.Token);
 		await cancellationTokenSource.CancelAsync();
 
 		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
 
-		arrival.Complete(_sender, null);
+		arrival.Complete(_sender, null, hasWindow: true);
 
 		Assert.Same(share, Assert.Single(await inbox.GetPendingAsync(TestContext.Current.CancellationToken)));
 	}
