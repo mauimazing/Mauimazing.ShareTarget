@@ -17,7 +17,7 @@
 	<PropertyGroup Label="Package">
 		<PackageId>Com.Mauimazing.ShareTarget</PackageId>
 		<!-- Managed by release-please. Do not edit by hand. -->
-		<VersionPrefix>0.0.0</VersionPrefix> <!-- x-release-please-version -->
+		<VersionPrefix>0.1.0</VersionPrefix> <!-- x-release-please-version -->
 		<Title>Mauimazing.ShareTarget</Title>
 		<Description>Share target for .NET MAUI: receive the text, links and files that other apps share with your app through the system share sheet. IShareReceiver API for Android with dependency injection support.</Description>
 		<PackageTags>maui;dotnet-maui;share-target;share-sheet;share-extension;share-intent;receive-share;receive-files;action-send;intent-filter;ios;android;windows;maccatalyst;mauimazing</PackageTags>
